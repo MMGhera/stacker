@@ -1,0 +1,29 @@
+[package]
+name = "stacker"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# --- Core Math & Vision ---
+# The heavy lifter for image alignment (ECC), Gaussian blurs, and resizing.
+opencv = "0.98.2" 
+
+# --- Concurrency ---
+# Drop-in data parallelism. You will use this to process image slices 
+# or multiple pyramid levels across all your CPU cores simultaneously.
+rayon = "1.12"
+
+# --- Image I/O ---
+# For writing the final 16-bit linear output. (A Linear DNG is structurally 
+# just a TIFF file with specific raw tags, so this crate is perfect).
+tiff = "0.11.3" 
+
+# --- CLI & Error Handling ---
+# For building a clean command-line interface (e.g., `stacker --input ./raws --output out.dng`)
+clap = { version = "4.5", features = ["derive"] }
+# For propagating errors gracefully instead of panicking.
+anyhow = "1.0" 
+
+# --- UX ---
+# Focus stacking takes time. A sleek terminal progress bar is a must.
+indicatif = "0.18.4"
