@@ -1,5 +1,5 @@
 use anyhow::Result;
-use opencv::{core, imgproc, prelude::*};
+use opencv::{core, imgproc, prelude::*, features2d, calib3d};
 use std::path::PathBuf;
 use opencv::core::CV_64F;
 
@@ -62,4 +62,27 @@ pub fn find_anchor_image(paths: &[PathBuf]) -> Result<PathBuf>{
     }
 
     Ok(anchor_path)
+}
+
+pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
+    let mut aligned_target = core::Mat::default();
+
+    let mut orb = features2d::ORB::create(
+       5000,
+       1.2,
+       8,
+       31,
+       0,
+       2,
+       features2d::ORB_ScoreType::HARRIS_SCORE,
+       31,
+       20,
+    )?;
+
+    let mut anchor_kps = core::Vector::<core::KeyPoint>::new();
+    let mut target_kps = core::Vector::<core::KeyPoint>::new();
+    let mut anchor_desc = core::Mat::default();
+    let mut target_desc = core::Mat::default();
+
+    Ok(aligned_target)
 }

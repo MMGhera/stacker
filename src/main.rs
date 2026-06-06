@@ -2,6 +2,7 @@ mod align;
 mod blend;
 mod io;
 
+use std::path::PathBuf;
 use anyhow::{Result, Context};
 use clap::Parser;
 
@@ -26,6 +27,12 @@ fn main() -> Result<()> {
     }
 
     println!("Found {} files.", files.len());
+    //---------------------
+
+    let anchor = align::find_anchor_image(&files)?;
+
+    println!("Loading into memory");
+    let anchor_mat = io::load_image(&anchor)?;
 
     Ok(())
 }
