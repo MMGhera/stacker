@@ -14,10 +14,52 @@ fn calculate_sharpness(img: &core::Mat) -> Result<f64>{
         &mut lap_m,
         CV_64F,
         3,
-        0.0,
+        1.0,
         0.0,
         core::BORDER_DEFAULT,
     )?;
 
-    Ok(0.0)
+    let mut mean = core::Scalar::default();
+    let mut stddev = core::Scalar::default();
+
+    core::mean_std_dev(&lap_m, &mut mean, &mut stddev, &core::no_array())?;
+
+    let sigma = stddev.0[0];
+
+    let variance = sigma*sigma;
+
+    Ok(variance)
+}
+
+pub fn find_anchor_image(paths: &[PathBuf]) -> Result<PathBuf>{
+    let mut max_variance = -1.0;
+
+    let mut anchor_path = PathBuf::new();
+
+    println!("Finding anchor image");
+
+    for path in paths{
+        let img = crate::io::load_image(path)?;
+
+        let variance = calculate_sharpness(&img)?;
+
+        if let Some(filename) = path.file_name().and_then(|f| f.to_str()){
+            println!("  File: {} -> Sharpness Score: {:.2}", filename, variance);
+        }
+
+        if variance > max_variance{
+            max_variance=variance;
+            anchor_path=path.clone();
+        }
+    }
+
+    if max_variance < 0.0 || anchor_path.as_os_str().is_empty(){
+        anyhow::bail!("Could not determine anchor");
+    }
+
+    if let Some(anchor_name) = anchor_path.file_name().and_then(|f| f.to_str()){
+        println!("--> Selected Anchor Frame: {} (Score: {:.2})", anchor_name, max_variance);
+    }
+
+    Ok(anchor_path)
 }
