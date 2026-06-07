@@ -84,5 +84,24 @@ pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
     let mut anchor_desc = core::Mat::default();
     let mut target_desc = core::Mat::default();
 
+    orb.detect_and_compute(&anchor, &core::no_array(), & mut anchor_kps, & mut anchor_desc, false)?;
+    orb.detect_and_compute(&target, &core::no_array(), & mut target_kps, & mut target_desc, false)?;
+
+    let mut matcher = features2d::BFMatcher::new(core::NORM_HAMMING, true)?;
+    let mut matches = core::Vector::<core::DMatch>::new();
+
+    matcher.add(&target_desc)?;
+
+    matcher.match_(&anchor_desc, & mut matches, &core::no_array())?;
+
+    //-------------
+
+    let mut matches_vec = matches.to_vec();
+
+    matches_vec.sort_by(|a, b| a.distance.partial_cmp(&b.distance).unwrap());
+
+    let num_good_matches = (matches_vec.len() as f32 * 0.15) as usize;
+    matches_vec.truncate(num_good_matches.max(10));
+
     Ok(aligned_target)
 }
