@@ -1,7 +1,7 @@
 use anyhow::Result;
 use opencv::{core, imgproc, prelude::*, features2d, calib3d};
 use std::path::PathBuf;
-use opencv::core::CV_64F;
+use opencv::core::{kernel_to_str_def, CV_64F};
 
 fn calculate_sharpness(img: &core::Mat) -> Result<f64>{
     let mut gray_m = core::Mat::default();
@@ -102,6 +102,36 @@ pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
 
     let num_good_matches = (matches_vec.len() as f32 * 0.15) as usize;
     matches_vec.truncate(num_good_matches.max(10));
+
+    let mut anchor_pts = core::Vector::<core::Point2f>::new();
+    let mut target_pts = core::Vector::<core::Point2f>::new();
+
+    for m in &matches_vec{
+        let anchor_kp = anchor_kps.get(m.query_idx as usize)?;
+        let target_kp = target_kps.get(m.train_idx as usize)?;
+
+        anchor_pts.push(anchor_kp.pt());
+        target_pts.push(target_kp.pt());
+    }
+
+    let mut homography_mask = core::Mat::default();
+    let homography = calib3d::find_homography(
+        &target_pts,
+        &anchor_pts,
+        &mut homography_mask,
+        calib3d::RANSAC,
+        3.0,
+    )?;
+
+    imgproc::warp_perspective(
+       &target,
+       &mut aligned_target,
+       &homography,
+       target.size()?,
+       imgproc::INTER_LINEAR,
+       core::BORDER_TRANSPARENT,
+       core::Scalar::default(),
+    )?;
 
     Ok(aligned_target)
 }

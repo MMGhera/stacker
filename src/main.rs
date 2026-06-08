@@ -29,10 +29,35 @@ fn main() -> Result<()> {
     println!("Found {} files.", files.len());
     //---------------------
 
-    let anchor = align::find_anchor_image(&files)?;
+    let anchor_path = align::find_anchor_image(&files)?;
 
     println!("Loading into memory");
-    let anchor_mat = io::load_image(&anchor)?;
+    let anchor_mat = io::load_image(&anchor_path)?;
+
+    //-----------
+
+    let mut aligned_stack = Vec::new();
+
+    println!("Executing alignment queue...");
+    for path in &files{
+
+        if path == &anchor_path {
+                aligned_stack.push(anchor_mat.clone());
+                continue;
+            }
+
+            if let Some(filename) = path.file_name().and_then(|f| f.to_str()){
+                println!("  Aligning {} ...",filename);
+            }
+
+            let target_mat = io::load_image(path)?;
+
+            let aligned_mat =  align::aling_image(&anchor_mat, &target_mat)?;
+
+            aligned_stack.push(aligned_mat);
+    }
+
+    println!("Successfully aligned {} images! Moving to blending...", aligned_stack.len());
 
     Ok(())
 }
