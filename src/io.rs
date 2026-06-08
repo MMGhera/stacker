@@ -38,12 +38,6 @@ pub fn save_image(output_path: &str, final_image_32f: &core::Mat) -> Result<()>{
     let mut nmat = core::Mat::default();
     final_image_32f.convert_to(&mut nmat, core::CV_16U, 1.0, 0.0)?;
 
-    // let mut params = core::Vector::<i32>::new();
-    // params.push(imgcodecs::IMWRITE_TIFF_RESUNIT);
-    // params.push(256);
-
-    //imgcodecs::imwrite(output_path, &nmat, &params)?;//or core::Vector::default(()) for no params
-
     imgcodecs::imwrite(output_path, &nmat, &core::Vector::default())?;
 
     Ok(())

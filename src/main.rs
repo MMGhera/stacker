@@ -59,5 +59,13 @@ fn main() -> Result<()> {
 
     println!("Successfully aligned {} images! Moving to blending...", aligned_stack.len());
 
+    let fused_result = blend::blend_image(&aligned_stack)?;
+
+    println!("Writing processed 16-bit TIFF image to disk at: {}", args.output_path);
+
+    io::save_image(&args.output_path, &fused_result)?;
+
+    println!("Stack completed!");
+
     Ok(())
 }
