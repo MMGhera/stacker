@@ -1,7 +1,7 @@
 use anyhow::Result;
 use opencv::{core, imgproc, prelude::*, features2d, calib3d};
 use std::path::PathBuf;
-use opencv::core::{kernel_to_str_def, CV_64F};
+//use opencv::core::{kernel_to_str_def, CV_64F};
 
 fn calculate_sharpness(img: &core::Mat) -> Result<f64>{
     let mut gray_m = core::Mat::default();
@@ -12,7 +12,7 @@ fn calculate_sharpness(img: &core::Mat) -> Result<f64>{
     imgproc::laplacian(
         &gray_m,
         &mut lap_m,
-        CV_64F,
+        core::CV_32F,
         3,
         1.0,
         0.0,
@@ -64,19 +64,26 @@ pub fn find_anchor_image(paths: &[PathBuf]) -> Result<PathBuf>{
     Ok(anchor_path)
 }
 
-pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
+pub fn align_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat> {
     let mut aligned_target = core::Mat::default();
 
+    // 1. Convert both 16-bit color inputs to temporary grayscale matrices
+    let mut anchor_gray = core::Mat::default();
+    let mut target_gray = core::Mat::default();
+    imgproc::cvt_color(anchor, &mut anchor_gray, imgproc::COLOR_BGR2GRAY, 0, core::AlgorithmHint::ALGO_HINT_DEFAULT)?;
+    imgproc::cvt_color(target, &mut target_gray, imgproc::COLOR_BGR2GRAY, 0, core::AlgorithmHint::ALGO_HINT_DEFAULT)?;
+
+    // 2. Scale 16-bit depth (0-65535) down to standard 8-bit depth (0-255)
+    // 255.0 / 65535.0 simplifies down to a multiplier of exactly 1.0 / 257.0
+    let mut anchor_8u = core::Mat::default();
+    let mut target_8u = core::Mat::default();
+    anchor_gray.convert_to(&mut anchor_8u, core::CV_8U, 1.0 / 257.0, 0.0)?;
+    target_gray.convert_to(&mut target_8u, core::CV_8U, 1.0 / 257.0, 0.0)?;
+
+    // 3. Initialize your ORB engine exactly like before
     let mut orb = features2d::ORB::create(
-       5000,
-       1.2,
-       8,
-       31,
-       0,
-       2,
-       features2d::ORB_ScoreType::HARRIS_SCORE,
-       31,
-       20,
+        5000, 1.2, 8, 31, 0, 2,
+        features2d::ORB_ScoreType::HARRIS_SCORE, 31, 20,
     )?;
 
     let mut anchor_kps = core::Vector::<core::KeyPoint>::new();
@@ -84,8 +91,9 @@ pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
     let mut anchor_desc = core::Mat::default();
     let mut target_desc = core::Mat::default();
 
-    orb.detect_and_compute(&anchor, &core::no_array(), & mut anchor_kps, & mut anchor_desc, false)?;
-    orb.detect_and_compute(&target, &core::no_array(), & mut target_kps, & mut target_desc, false)?;
+    // 4. CRITICAL: Pass the temporary 8-bit targets to the feature factory!
+    orb.detect_and_compute(&anchor_8u, &core::no_array(), &mut anchor_kps, &mut anchor_desc, false)?;
+    orb.detect_and_compute(&target_8u, &core::no_array(), &mut target_kps, &mut target_desc, false)?;
 
     let mut matcher = features2d::BFMatcher::new(core::NORM_HAMMING, true)?;
     let mut matches = core::Vector::<core::DMatch>::new();
@@ -113,6 +121,15 @@ pub fn aling_image(anchor: &core::Mat, target: &core::Mat) -> Result<core::Mat>{
         anchor_pts.push(anchor_kp.pt());
         target_pts.push(target_kp.pt());
     }
+
+
+    if anchor_pts.len() < 4 || target_pts.len() < 4 {
+        // Log a warning to the terminal instead of crashing the entire program
+        println!("  ⚠️ Warning: Not enough matching features found for alignment. Skipping warp step for this frame.");
+        // Return the original unwarped target matrix as a fallback measure
+        return Ok(target.clone());
+    }
+
 
     let mut homography_mask = core::Mat::default();
     let homography = calib3d::find_homography(

@@ -52,7 +52,7 @@ fn main() -> Result<()> {
 
             let target_mat = io::load_image(path)?;
 
-            let aligned_mat =  align::aling_image(&anchor_mat, &target_mat)?;
+            let aligned_mat =  align::align_image(&anchor_mat, &target_mat)?;
 
             aligned_stack.push(aligned_mat);
     }
